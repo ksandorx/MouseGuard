@@ -17,6 +17,23 @@ Windows 10 and 11 · .NET Framework 4.8 · No installer or administrator privile
 3. If the icon is out of reach, press **Ctrl+Alt+F9** to release a restriction. When that shortcut is taken, MouseGuard tries **Ctrl+Alt+Shift+F9**. The window shows the available shortcut.
 4. MouseGuard follows your Windows display language and falls back to English. Choose **Language** in the window or tray menu to switch immediately. Starting at sign-in is optional and off by default.
 
+## [101 languages](docs/LANGUAGES.md) and two bonus modes
+
+Open **Language** from the tray or status window. Search by native name, English name, Russian name or code. Try `sah` for Sakha or `eo` for Esperanto. Preview a translation, then press **Enter** to apply or **Esc** to cancel. **Windows** restores automatic selection.
+
+Try **Pirate** to drop anchor instead of pausing, or **Emoji** for a mostly pictorial interface. Both are opt-in. The tray menu always includes the word **Language** so you can switch back.
+
+<details>
+<summary>See the language picker and Pirate mode</summary>
+
+![Search, preview, Windows, Pirate and Emoji controls](docs/picker.png)
+
+![MouseGuard on watch in Pirate English](docs/status-pirate.png)
+
+</details>
+
+The translations are built in and work offline. Native speakers have not reviewed every language. [Corrections are welcome](docs/LANGUAGES.md#contributing).
+
 ## What it does
 
 - A persistent restriction is checked again right before release. Automatic intervention is suspended while dragging, using menus, when an app captures the mouse, in detected full-screen windows and when the pointer is hidden. Manual release remains available.
@@ -41,8 +58,8 @@ On Windows with .NET Framework 4.8, open PowerShell in the repository folder.
 .\build.ps1
 ```
 
-The script uses the built-in .NET Framework C# compiler, embeds the icon and license, builds `MouseGuard.exe` and runs `Tests.exe`. No package downloads are needed. The tests simulate restrictions without moving your cursor. For an optional off-screen dashboard check, run `.\Tests.exe --preview es` (also supports `en` and `ru`).
+The script uses the built-in .NET Framework C# compiler, embeds the compressed translations, icon and license, builds `MouseGuard.exe` and runs `Tests.exe`. No package downloads are needed. The tests simulate restrictions without moving your cursor. For an optional off-screen dashboard check, run `.\Tests.exe --preview es` with any [language code](docs/LANGUAGES.md).
 
-To report an issue, include your Windows version, monitor layout, the active app and which counter changed. Please omit personal data. UI translations live in [Words.cs](Words.cs).
+To report an issue, include your Windows version, monitor layout, the active app and which counter changed. Please omit personal data. UI translations live in [Languages](Languages).
 
 [MIT license](LICENSE) · Copyright 2026 ksandorx

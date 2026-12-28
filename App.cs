@@ -8,7 +8,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("MouseGuard")]
 [assembly: AssemblyDescription("Cursor boundary monitor for Windows")]
 [assembly: AssemblyProduct("MouseGuard")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace MouseGuard
 {
@@ -143,6 +143,7 @@ namespace MouseGuard
         private readonly ContextMenuStrip menu = new ContextMenuStrip();
         private readonly ToolStripMenuItem pause, auto, assist;
         private Dashboard view;
+        private LanguagePicker picker;
         private long nextUi, retryListen;
         private State shown = (State)(-1);
         internal State Status
@@ -189,18 +190,12 @@ namespace MouseGuard
             auto = new ToolStripMenuItem(Words.Startup, null, delegate { SetStartup(!Settings.Startup); });
             menu.Items.Add(assist); menu.Items.Add(auto);
             menu.Items.Add(new ToolStripSeparator());
-            ToolStripMenuItem language = new ToolStripMenuItem(Words.Language);
-            for (int i = 0; i < Words.Codes.Length; i++)
-            {
-                int choice = i;
-                language.DropDownItems.Add(Words.Names[i], null, delegate { SetLanguage(choice); });
-            }
-            menu.Items.Add(language);
+            ToolStripItem language = menu.Items.Add(Words.Language, null, delegate { ChooseLanguage(); });
             ToolStripItem license = menu.Items.Add(Words.License, null, delegate
             {
                 using (var stream = typeof(Tray).Assembly.GetManifestResourceStream("LICENSE"))
                 using (var reader = new System.IO.StreamReader(stream))
-                    MessageBox.Show(reader.ReadToEnd(), "MouseGuard 1.1.0 — MIT", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(reader.ReadToEnd(), "MouseGuard 1.2.0 — MIT", MessageBoxButtons.OK, MessageBoxIcon.Information);
             });
             ToolStripItem exit = menu.Items.Add(Words.Exit, null, delegate { ExitThread(); });
             menu.Opening += delegate
@@ -209,10 +204,8 @@ namespace MouseGuard
                 release.Text = Words.Release;
                 assist.Text = Words.Assist;
                 auto.Text = Words.Startup;
-                language.Text = Words.Language;
-                language.DropDownItems[0].Text = Words.Automatic;
-                for (int i = 0; i < Words.Codes.Length; i++)
-                    ((ToolStripMenuItem)language.DropDownItems[i]).Checked = Words.Choice == i;
+                language.Text = "◎  " + Words.Language + (Words.Language == "Language" ? "" : " / Language") + "…";
+                menu.RightToLeft = Words.Rtl ? RightToLeft.Yes : RightToLeft.No;
                 license.Text = Words.License;
                 exit.Text = Words.Exit;
                 pause.Text = Service.Paused ? Words.MenuResume : Words.MenuPause;
@@ -249,10 +242,12 @@ namespace MouseGuard
         {
             if (Status != shown) { shown = Status; tray.Icon = badges[(int)shown]; }
             string text = Words.Title + " · " + Headline;
+            if (text.Length > 63) text = text.Substring(0, 60).TrimEnd() + "…";
             if (tray.Text != text) tray.Text = text;
         }
         internal void ShowPanel()
         {
+            if (picker != null) { picker.Activate(); return; }
             if (view == null)
             {
                 view = new Dashboard(this, badges[0]);
@@ -277,7 +272,20 @@ namespace MouseGuard
             if (view != null) view.RefreshData();
             else if (notify) tray.ShowBalloonTip(2200, Words.Title, message, ToolTipIcon.Info);
         }
-        internal void SetLanguage(int index)
+        internal void ChooseLanguage()
+        {
+            if (picker != null) { picker.Activate(); return; }
+            using (var dialog = new LanguagePicker(badges[0]))
+            {
+                picker = dialog;
+                try
+                {
+                    if (dialog.ShowDialog(view) == DialogResult.OK) SetLanguage(dialog.Selected);
+                }
+                finally { picker = null; }
+            }
+        }
+        private void SetLanguage(int index)
         {
             if (index == Words.Choice) return;
             try { Words.Select(index, true); }

@@ -17,6 +17,14 @@ Windows 10 y 11 · .NET Framework 4.8 · Sin instalación ni permisos de adminis
 3. Si no puedes llegar al icono, pulsa **Ctrl+Alt+F9** para liberar el cursor. Si el atajo ya está en uso, MouseGuard prueba **Ctrl+Alt+Mayús+F9**. La ventana muestra el atajo disponible.
 4. La aplicación usa el idioma de Windows. Si no está disponible, utiliza el inglés. Puedes cambiarlo al instante en **Idioma**, en la ventana o en el menú del icono. El inicio automático es opcional y viene desactivado.
 
+## [101 idiomas](docs/LANGUAGES.md) y dos modos extra
+
+Abre **Idioma** desde la ventana o el menú del icono. Busca por nombre local, en inglés, en ruso o por código. Prueba con `eo` para ver el esperanto. **Intro** confirma la selección, **Esc** la cancela y **Windows** restaura el idioma del sistema.
+
+En el modo **Pirate** puedes echar el ancla para pausar la protección. **Emoji** sustituye casi todo el texto por símbolos. El menú del icono siempre muestra la palabra **Language** para que puedas volver a tu idioma.
+
+Los idiomas están incluidos en el programa y funcionan sin conexión. No todas las traducciones han pasado por una revisión de hablantes nativos. [Agradecemos las correcciones](docs/LANGUAGES.md#contributing).
+
 ## Cómo funciona
 
 - MouseGuard vuelve a comprobar cada límite persistente antes de quitarlo. La ayuda automática espera mientras arrastras, usas menús o una aplicación captura el ratón. También espera si detecta una ventana a pantalla completa o si el cursor está oculto. La liberación manual sigue disponible.

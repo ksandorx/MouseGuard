@@ -13,7 +13,7 @@ namespace MouseGuard
         private readonly Label heading, bounds, releases, moves, disconnects, last, signal, help;
         private readonly PictureBox image;
         private readonly Button toggle, release;
-        private readonly ComboBox language;
+        private readonly Button language;
         private readonly Label languageTitle, footer;
         private readonly Label[] captions = new Label[3];
         private readonly CheckBox startup, assist;
@@ -36,7 +36,7 @@ namespace MouseGuard
         private Label Metric(Panel band, int index, int x, int width)
         {
             Label value = TextAt("0", x, 13, width, 36, 27, ink, true);
-            Label label = captions[index] = TextAt("", x, 49, width, 25, 13, muted, false);
+            Label label = captions[index] = TextAt("", x, 44, width, 42, 13, muted, false);
             band.Controls.Add(value);
             band.Controls.Add(label);
             return value;
@@ -48,7 +48,7 @@ namespace MouseGuard
             b.FlatAppearance.BorderColor = Color.FromArgb(185, 204, 201);
             b.BackColor = primary ? green : Color.White; b.ForeColor = primary ? Color.White : ink;
             b.Text = caption; b.Cursor = Cursors.Hand;
-            return Place(b, x, 467, width, 42);
+            return Place(b, x, 456, width, 53);
         }
         internal Dashboard(Tray app, Icon icon)
         {
@@ -71,27 +71,25 @@ namespace MouseGuard
             disconnects = Metric(band, 2, 331, 139);
 
             signal = TextAt("", 23, 194, 433, 25, 15, ink, true);
-            help = TextAt("", 23, 221, 430, 47, 14, muted, false);
-            last = TextAt("", 23, 275, 439, 25, 13, muted, false);
+            help = TextAt("", 23, 220, 430, 55, 14, muted, false);
+            last = TextAt("", 23, 275, 439, 34, 13, muted, false);
             TextAt("", 24, 313, 428, 1, 12, muted, false).BackColor = Color.FromArgb(220, 230, 229);
             assist = Place(new CheckBox(), 26, 329, 426, 32);
             assist.Text = Words.AssistDetails;
             startup = Place(new CheckBox(), 26, 365, 426, 32);
             startup.Text = Words.Startup;
-            languageTitle = TextAt("", 23, 405, 179, 30, 14, ink, false);
-            language = Place(new ComboBox(), 214, 406, 238, 30);
-            language.DropDownStyle = ComboBoxStyle.DropDownList;
-            language.SelectionChangeCommitted += delegate
-            {
-                int choice = language.SelectedIndex;
-                BeginInvoke(new Action(delegate { if (!IsDisposed) app.SetLanguage(choice); }));
-            };
+            languageTitle = TextAt("", 23, 405, 167, 30, 14, ink, false);
+            language = Place(new Button(), 194, 403, 258, 35);
+            language.FlatStyle = FlatStyle.Flat;
+            language.FlatAppearance.BorderColor = Color.FromArgb(179, 201, 197);
+            language.Cursor = Cursors.Hand;
+            language.Click += delegate { app.ChooseLanguage(); };
             SyncSettings();
             assist.CheckedChanged += delegate { if (!updating) app.SetAssist(assist.Checked); };
             startup.CheckedChanged += delegate { if (!updating) app.SetStartup(startup.Checked); };
             release = ActionButton("", 24, 290, true);
             release.Click += delegate { app.Rescue(false); };
-            toggle = ActionButton(Words.Pause, 324, 128, false);
+            toggle = ActionButton("", 324, 128, false);
             toggle.Click += delegate { app.Toggle(); };
             footer = TextAt(Words.Footer, 23, 515, 435, 28, 13, muted, false);
             KeyPreview = true;
@@ -109,16 +107,36 @@ namespace MouseGuard
             startup.Text = Words.Startup;
             languageTitle.Text = Words.Language;
             language.AccessibleName = Words.Language;
-            language.BeginUpdate();
-            language.Items.Clear();
-            language.Items.AddRange(Words.Names);
-            language.SelectedIndex = Words.Choice;
-            language.EndUpdate();
+            language.Text = "◎  " + Words.Name + "  ▾";
+            RightToLeft = Words.Rtl ? RightToLeft.Yes : RightToLeft.No;
+            RightToLeftLayout = Words.Rtl;
             string key = app.Receiver.Shortcut;
-            release.Text = Words.Release + (key == null ? "" : "    " + key);
+            release.Text = Words.Release + (key == null ? "" : "\n\u200e" + key);
             footer.Text = Words.Footer;
+            Fit(footer, 13); Fit(assist, 14); Fit(startup, 14); Fit(language, 14); Fit(languageTitle, 14);
+            foreach (Label cap in captions) Fit(cap, 13);
+            Fit(release, 14);
             RefreshData();
         }
+        // Measure with the GDI font fallback Windows actually uses, including complex scripts.
+        private void Fit(Control c, int normal)
+        {
+            int w = c.Width - S(c is CheckBox ? 28 : c is Button ? 10 : 1);
+            int h = c.Height - S(c is Button ? 6 : 1);
+            string family = c.Font.Name;
+            for (int n = normal; n >= 10; n--)
+            {
+                using (var f = new Font(family, S(n), FontStyle.Regular, GraphicsUnit.Pixel))
+                {
+                    Size size = TextRenderer.MeasureText(c.Text, f, new Size(w, Int32.MaxValue),
+                        TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                    if (n > 10 && (size.Height > h || size.Width > w)) continue;
+                    if (Math.Abs(c.Font.Size - f.Size) > .1f) c.Font = (Font)f.Clone();
+                    return;
+                }
+            }
+        }
+        internal string CurrentLanguage { get { return language.Text; } }
         internal void SyncSettings()
         {
             updating = true;
@@ -136,25 +154,29 @@ namespace MouseGuard
                 if (old != null) old.Dispose();
                 heading.ForeColor = shown == State.On ? green : shown == State.Paused ? ink : Color.FromArgb(160, 83, 0);
             }
-            heading.Text = app.Headline;
-            string desktop = v.Desktop.IsEmpty ? "" : v.Desktop.Width + " × " + v.Desktop.Height + "    ·    ";
-            bounds.Text = desktop + (v.Paused ? Words.Disabled : !v.Available ? Words.Idle :
+            if (heading.Text != app.Headline) { heading.Text = app.Headline; Fit(heading, 22); }
+            string desktop = v.Desktop.IsEmpty ? "" : "\u200e" + v.Desktop.Width + " × " + v.Desktop.Height + "\u200e    ·    ";
+            string info = desktop + (v.Paused ? Words.Disabled : !v.Available ? Words.Idle :
                 v.Limited ? Words.Restricted : Words.Free) + "    ·    " + Words.Since + " " + v.Started.ToString("HH:mm");
+            if (bounds.Text != info) { bounds.Text = info; Fit(bounds, 13); }
             releases.Text = v.Freed.ToString(); moves.Text = v.Helps.ToString();
             disconnects.Text = v.Removals.ToString();
-            last.Text = v.Last;
-            toggle.Text = v.Paused ? Words.Resume : Words.Pause;
+            if (last.Text != v.Last) { last.Text = v.Last; Fit(last, 13); }
+            string action = v.Paused ? Words.Resume : Words.Pause;
+            if (toggle.Text != action) { toggle.Text = action; Fit(toggle, 14); }
             long age = v.Clock.ElapsedMilliseconds - v.LastInput;
-            signal.Text = v.Paused ? Words.AssistOff :
+            string movement = v.Paused ? Words.AssistOff :
                 !app.Receiver.Listening ? Words.NoSignal :
                 v.LastInput < 0 ? Words.Test :
                 age < 600 ? Words.Signal :
                 age < 60000 ? string.Format(Words.Seconds, Math.Max(1, age / 1000)) :
                 string.Format(Words.Minutes, age / 60000);
-            help.Text = v.Paused ? Words.ManualHelp :
+            if (signal.Text != movement) { signal.Text = movement; Fit(signal, 15); }
+            string helpText = v.Paused ? Words.ManualHelp :
                 v.Suspended && v.Limited ? Words.CaptureHelp :
                 !app.Receiver.Listening ? Words.BasicHelp :
                 Words.SignalHelp;
+            if (helpText != help.Text) { help.Text = helpText; Fit(help, 14); }
         }
     }
 }

@@ -48,13 +48,14 @@ namespace MouseGuard
                 {
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
-                    Words.Select(args.Length == 2 ? Array.IndexOf(Words.Codes, args[1]) : 1, false);
+                    Words.Select(args.Length == 2 ? Array.IndexOf(Words.Codes, args[1]) : Array.IndexOf(Words.Codes, "en"), false);
                     using (Tray tray = new Tray())
                     {
                         tray.Service.Desktop = Normal().Desktop;
                         tray.Service.Available = true;
                         using (Icon icon = Badge.Create(State.On))
                         using (Dashboard window = new Dashboard(tray, icon))
+                        using (LanguagePicker picker = new LanguagePicker(icon))
                         using (Panel surface = new Panel())
                         // Render the status summary above the settings divider for the README.
                         using (Bitmap b = new Bitmap(window.ClientSize.Width, window.ClientSize.Height * 313 / 552))
@@ -64,24 +65,77 @@ namespace MouseGuard
                             surface.BackColor = window.BackColor;
                             surface.ForeColor = window.ForeColor;
                             int savedChoice = Words.Choice;
+                            TextBox search = null;
+                            ListBox choices = null;
+                            foreach (Control control in picker.Controls)
+                            {
+                                if (control is TextBox) search = (TextBox)control;
+                                if (control is ListBox) choices = (ListBox)control;
+                            }
+                            search.Text = "zzzzzz";
+                            Check(choices.Items.Count == 0 && !((Button)picker.AcceptButton).Enabled, "empty search disables OK");
+                            search.Text = "";
+                            Check(choices.Items.Count == 103, "clear search");
                             for (int j = 0; j < Words.Codes.Length; j++)
                             {
                                 Words.Select(j, false);
                                 window.ApplyLanguage();
-                                Check(window.Text == Words.Title, "live switch " + Words.Codes[j]);
+                                Check(window.Text == Words.Title && window.CurrentLanguage.Contains(Words.Name)
+                                    && window.RightToLeftLayout == Words.Rtl, "live switch " + Words.Codes[j]);
+                                if (j == 0) continue;
+                                search.Text = Words.Codes[j];
+                                Check(choices.SelectedItem == Words.All[Words.Codes[j]] && ((Button)picker.AcceptButton).Enabled,
+                                    "select by code " + Words.Codes[j]);
                             }
                             Words.Select(savedChoice, false);
                             window.ApplyLanguage();
+                            search.Text = "";
+                            Check(choices.SelectedItem == Words.Current, "current language after clearing search");
+                            System.IO.Directory.CreateDirectory("obj");
+                            using (var panel = new Panel())
+                            using (var picture = new Bitmap(picker.ClientSize.Width, picker.ClientSize.Height))
+                            {
+                                panel.Size = picker.ClientSize;
+                                panel.Font = picker.Font;
+                                panel.ForeColor = picker.ForeColor;
+                                panel.BackColor = picker.BackColor;
+                                Button accept = (Button)picker.AcceptButton, cancel = (Button)picker.CancelButton;
+                                while (picker.Controls.Count != 0) panel.Controls.Add(picker.Controls[0]);
+                                panel.CreateControl();
+                                choices.SelectedItem = Words.Current;
+                                panel.DrawToBitmap(picture, panel.ClientRectangle);
+                                picture.Save("obj/picker.png", System.Drawing.Imaging.ImageFormat.Png);
+                                foreach (Control c in panel.Controls)
+                                {
+                                    Button button = c as Button;
+                                    if (button == null) continue;
+                                    if (button.Text.Contains("Pirate") || button.Text.Contains("Emoji"))
+                                    {
+                                        string code = button.Text.Contains("Pirate") ? "pirate" : "emoji";
+                                        button.PerformClick();
+                                        Check(choices.SelectedItem == Words.All[code], "preview " + code);
+                                        accept.PerformClick();
+                                        Check(picker.DialogResult == DialogResult.OK && Words.Codes[picker.Selected] == code,
+                                            "confirm " + code);
+                                        picker.DialogResult = DialogResult.None;
+                                    }
+                                    if (button.Text.Contains("Windows"))
+                                    {
+                                        button.PerformClick();
+                                        Check(picker.DialogResult == DialogResult.OK && picker.Selected == 0, "return to Windows");
+                                        picker.DialogResult = DialogResult.None;
+                                    }
+                                }
+                                cancel.PerformClick();
+                                Check(picker.DialogResult == DialogResult.Cancel && Words.Choice == savedChoice, "cancel without saving");
+                            }
+                            surface.RightToLeft = window.RightToLeft;
                             while (window.Controls.Count != 0) surface.Controls.Add(window.Controls[0]);
                             surface.CreateControl();
-                            foreach (Control c in surface.Controls)
+                            using (var full = new Bitmap(surface.Width, surface.Height))
                             {
-                                ComboBox list = c as ComboBox;
-                                if (list != null)
-                                {
-                                    Check(list.SelectedIndex == Words.Choice && list.Text == Words.Names[Words.Choice],
-                                        "language selector displays " + Words.Names[Words.Choice]);
-                                }
+                                surface.DrawToBitmap(full, surface.ClientRectangle);
+                                full.Save("obj/dashboard.png", System.Drawing.Imaging.ImageFormat.Png);
                             }
                             surface.DrawToBitmap(b, new Rectangle(0,0,b.Width,b.Height));
                             b.Save("preview.png", System.Drawing.Imaging.ImageFormat.Png);
@@ -91,8 +145,22 @@ namespace MouseGuard
                     return 0;
                 }
                 Check(Words.Resolve("auto","ru") == "ru" && Words.Resolve("auto","es") == "es", "match Windows UI language");
-                Check(Words.Resolve("auto","de") == "en" && Words.Resolve("invalid","ru") == "en", "English fallback");
+                Check(Words.Resolve("auto","zz") == "en" && Words.Resolve("invalid","ru") == "en", "English fallback");
                 Check(Words.Resolve("es","ru") == "es", "manual language overrides Windows");
+                Check(Words.Resolve("auto","de-AT") == "de" && Words.Resolve("auto","sah_RU") == "sah"
+                    && Words.Resolve("auto","nb-NO") == "no" && Words.Resolve("auto","tl-PH") == "fil", "Windows locale variants");
+                Check(Words.Resolve("auto","emoji") == "en" && Words.Resolve("pirate","en") == "pirate", "bonus modes require a choice");
+                Check(Words.Find("якутский")[0].Code == "sah" && Words.Find("Саха тыла")[0].Code == "sah"
+                    && Words.Find("SAH")[0].Code == "sah" && Words.Find(" espanol ")[0].Code == "es", "localized and accent-free search");
+                int bonus = 0, rtl = 0;
+                foreach (Translation t in Words.All.Values)
+                {
+                    if (t.Bonus) bonus++;
+                    if (t.Rtl) rtl++;
+                    Check(t.Text.Count == 53 && Words.Find(t.Native)[0] == t && Words.Find(t.English)[0] == t
+                        && Words.Find(t.Text["Russian"]).Contains(t), "complete and searchable " + t.Code);
+                }
+                Check(Words.All.Count == 103 && bonus == 2 && rtl == 4, "101 languages, two bonus modes, four RTL layouts");
                 Service translated = new Service();
                 translated.Record(() => Words.AutoFreed);
                 for (int i = 1; i < Words.Codes.Length; i++)
@@ -104,7 +172,7 @@ namespace MouseGuard
                         if (prop.PropertyType == typeof(string))
                             all &= !string.IsNullOrWhiteSpace((string)prop.GetValue(null, null));
                     }
-                    Check(all && Words.Names.Length == Words.Codes.Length, "all captions " + Words.Codes[i]);
+                    Check(all && Words.All.Count + 1 == Words.Codes.Length, "all captions " + Words.Codes[i]);
                     Check(translated.Last.EndsWith(Words.AutoFreed) && string.Format(Words.Seconds, 37).Contains("37")
                         && string.Format(Words.Minutes, 42).Contains("42"), "changing language updates events and times " + Words.Codes[i]);
                     Check((Words.Title + " · " + Words.Captured).Length <= 63, "tray tooltip length " + Words.Codes[i]);
